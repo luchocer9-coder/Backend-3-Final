@@ -30,6 +30,19 @@ export const success = (description, payloadSchema) => ({
   },
 });
 
+// Respuesta de un listado paginado: { payload: [...], pagination: {...} }
+export const paginated = (description, name) => ({
+  description,
+  content: {
+    'application/json': {
+      schema: {
+        type: 'object',
+        properties: { payload: listOf(name), pagination: ref('Pagination') },
+      },
+    },
+  },
+});
+
 // Respuesta JSON directa, sin { payload }, como las de mocks y logger
 export const json = (description, schema) => ({
   description,
@@ -69,6 +82,19 @@ export const EXAMPLES = {
   }),
   DUPLICATE_KEY: errorExample(ERRORS.DUPLICATE_KEY, { fields: ['email'] }),
   INTERNAL_ERROR: errorExample(ERRORS.INTERNAL_ERROR),
+  PAYLOAD_TOO_LARGE: errorExample(ERRORS.PAYLOAD_TOO_LARGE, { limit: 102400 }),
+  INVALID_PAGINATION: errorExample(ERRORS.INVALID_PAGINATION, {
+    page: '0',
+    limit: null,
+    rules: 'page y limit tienen que ser enteros positivos; limit hasta 50',
+  }),
+  INVALID_FILTER: errorExample(ERRORS.INVALID_FILTER, {
+    filter: 'status',
+    received: 'VOLANDO',
+    allowed: ['PENDING', 'PREPARING', 'SHIPPED', 'DELIVERED', 'CANCELLED'],
+  }),
+  INTERNAL_ENDPOINT_DISABLED: errorExample(ERRORS.INTERNAL_ENDPOINT_DISABLED, { path: '/api/mocks/users' }),
+  FILE_LIMIT_REACHED: errorExample(ERRORS.FILE_LIMIT_REACHED, { max: 10 }),
   USER_NOT_FOUND: errorExample(ERRORS.USER_NOT_FOUND, { id: EXAMPLE_ID }),
   INVALID_PASSWORD: errorExample(ERRORS.INVALID_PASSWORD, { minLength: 8 }),
   PRODUCT_NOT_FOUND: errorExample(ERRORS.PRODUCT_NOT_FOUND, { id: EXAMPLE_ID }),
@@ -109,3 +135,14 @@ export const EXAMPLES = {
 
 // Error 500 que puede dar cualquier endpoint
 export const internalError = errorResponse('Error inesperado del servidor', [EXAMPLES.INTERNAL_ERROR]);
+
+// Errores comunes de los listados
+export const listErrors = errorResponse('Paginación o filtro inválido', [EXAMPLES.INVALID_PAGINATION, EXAMPLES.INVALID_FILTER]);
+
+// Body JSON mayor a 100 KB
+export const payloadTooLarge = errorResponse('El body supera los 100 KB', [EXAMPLES.PAYLOAD_TOO_LARGE]);
+
+// Endpoints internos bloqueados en producción
+export const internalDisabled = errorResponse('Herramienta interna: no disponible con NODE_ENV=production', [
+  EXAMPLES.INTERNAL_ENDPOINT_DISABLED,
+]);

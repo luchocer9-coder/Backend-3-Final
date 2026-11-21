@@ -16,6 +16,24 @@ export class InvalidIdError extends AppError {
   }
 }
 
+export class InvalidPaginationError extends AppError {
+  constructor(details) {
+    super(ERRORS.INVALID_PAGINATION, details);
+  }
+}
+
+export class InvalidFilterError extends AppError {
+  constructor(filter, received, allowed) {
+    super(ERRORS.INVALID_FILTER, { filter, received, allowed });
+  }
+}
+
+export class InternalEndpointDisabledError extends AppError {
+  constructor(path) {
+    super(ERRORS.INTERNAL_ENDPOINT_DISABLED, { path });
+  }
+}
+
 export class RouteNotFoundError extends AppError {
   constructor(method, path) {
     super(ERRORS.ROUTE_NOT_FOUND, { method, path });
@@ -115,6 +133,12 @@ export class FileTooLargeError extends AppError {
 export class InvalidDocumentTypeError extends AppError {
   constructor(received, allowed) {
     super(ERRORS.INVALID_DOCUMENT_TYPE, { received, allowed });
+  }
+}
+
+export class FileLimitReachedError extends AppError {
+  constructor(max) {
+    super(ERRORS.FILE_LIMIT_REACHED, { max });
   }
 }
 

@@ -2,8 +2,8 @@ import { orderService } from '../services/order.service.js';
 
 class OrderController {
   async getAll(req, res) {
-    const orders = await orderService.getAll();
-    res.status(200).json({ payload: orders });
+    const { items, pagination } = await orderService.getAll(req.query);
+    res.status(200).json({ payload: items, pagination });
   }
 
   async getById(req, res) {

@@ -1,7 +1,7 @@
 import { orderRepository } from '../repositories/order.repository.js';
 import { deliveryRepository } from '../repositories/delivery.repository.js';
 import { userRepository } from '../repositories/user.repository.js';
-import { ORDER_STATUS, ORDER_STATUS_TRANSITIONS, USER_ROLES } from '../constants/index.js';
+import { ORDER_STATUS, ORDER_PRIORITY, ORDER_STATUS_TRANSITIONS, USER_ROLES } from '../constants/index.js';
 import {
   InvalidIdError,
   OrderNotFoundError,
@@ -11,6 +11,7 @@ import {
   InvalidOrderStatusError,
 } from '../errors/custom-errors.js';
 import { logger } from '../config/logger.config.js';
+import { parsePagination, parseEnumFilter, parseIdFilter, compactFilters, buildPage } from './pagination.service.js';
 
 // El total siempre se calcula a partir de los items, nunca se recibe del cliente
 export const calculateOrderTotal = (items) =>
@@ -23,8 +24,14 @@ const ensureValidId = (id) => {
 };
 
 class OrderService {
-  async getAll() {
-    return orderRepository.getAll();
+  async getAll(query = {}) {
+    const pagination = parsePagination(query);
+    const filters = compactFilters({
+      status: parseEnumFilter('status', query.status, Object.values(ORDER_STATUS)),
+      priority: parseEnumFilter('priority', query.priority, Object.values(ORDER_PRIORITY)),
+      user: parseIdFilter('user', query.user, orderRepository.isValidId),
+    });
+    return buildPage(await orderRepository.getAll(filters, pagination), pagination);
   }
 
   async getById(id) {

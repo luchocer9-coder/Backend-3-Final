@@ -8,11 +8,17 @@ class ProductRepository {
     return mongoose.isObjectIdOrHexString(id);
   }
 
-  async getAll(filters = {}) {
-    return ProductModel.find(filters)
-      .select(PUBLIC_FIELDS)
-      .sort({ name: 1 })
-      .lean();
+  async getAll(filters, { page, limit }) {
+    const [items, total] = await Promise.all([
+      ProductModel.find(filters)
+        .select(PUBLIC_FIELDS)
+        .sort({ name: 1, _id: 1 })
+        .skip((page - 1) * limit)
+        .limit(limit)
+        .lean(),
+      ProductModel.countDocuments(filters),
+    ]);
+    return { items, total };
   }
 
   async getById(id) {

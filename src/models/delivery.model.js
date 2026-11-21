@@ -17,4 +17,7 @@ const deliverySchema = new mongoose.Schema(
   { timestamps: true },
 );
 
+deliverySchema.index({ driver: 1, createdAt: -1 });
+deliverySchema.index({ status: 1, createdAt: -1 });
+
 export const DeliveryModel = mongoose.model('Delivery', deliverySchema);

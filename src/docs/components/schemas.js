@@ -35,7 +35,40 @@ export const schemas = {
     },
   },
 
+  Pagination: {
+    type: 'object',
+    properties: {
+      page: { type: 'integer', example: 1 },
+      limit: { type: 'integer', example: 10 },
+      total: { type: 'integer', example: 42, description: 'Total de resultados con los filtros aplicados' },
+      totalPages: { type: 'integer', example: 5 },
+      hasNextPage: { type: 'boolean', example: true },
+      hasPrevPage: { type: 'boolean', example: false },
+    },
+  },
+  Health: {
+    type: 'object',
+    description: 'Estado de la API. No incluye URIs, credenciales ni versiones de dependencias',
+    properties: {
+      status: { type: 'string', enum: ['ok', 'error'], example: 'ok' },
+      environment: { type: 'string', example: 'production' },
+      uptime: { type: 'integer', description: 'Segundos desde que arrancó el servidor', example: 3600 },
+      timestamp: date,
+      database: { type: 'string', enum: ['connected', 'connecting', 'disconnecting', 'disconnected'] },
+    },
+  },
+
   // Usuarios
+  UserListItem: {
+    type: 'object',
+    description: 'Usuario en un listado: sin documentos, para que la respuesta sea liviana',
+    properties: {
+      _id: objectId,
+      name: { type: 'string', example: 'Ana Pérez' },
+      email: { type: 'string', example: 'ana@test.com' },
+      role: { type: 'string', enum: Object.values(USER_ROLES) },
+    },
+  },
   User: {
     type: 'object',
     description: 'Usuario. La contraseña nunca se devuelve',

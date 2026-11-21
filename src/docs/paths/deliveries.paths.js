@@ -1,4 +1,4 @@
-import { ref, param, listOf, body, multipartBody, success, errorResponse, internalError, EXAMPLES } from '../helpers.js';
+import { ref, param, listOf, paginated, listErrors, payloadTooLarge, body, multipartBody, success, errorResponse, internalError, EXAMPLES } from '../helpers.js';
 
 const notFound = errorResponse('No existe la entrega', [EXAMPLES.DELIVERY_NOT_FOUND]);
 
@@ -7,9 +7,13 @@ export const deliveriesPaths = {
     get: {
       tags: ['Deliveries'],
       summary: 'Listar entregas',
-      description: 'Devuelve las entregas de la más nueva a la más vieja, con su pedido y su repartidor.',
+      description:
+        'Devuelve las entregas paginadas, de la más nueva a la más vieja, con su pedido y su repartidor. ' +
+        'Los comprobantes solo se incluyen al consultar una entrega por id.',
+      parameters: [param('PageParam'), param('LimitParam'), param('DeliveryStatusFilter'), param('DriverFilter')],
       responses: {
-        200: success('Lista de entregas', listOf('Delivery')),
+        200: paginated('Página de entregas', 'Delivery'),
+        400: listErrors,
         500: internalError,
       },
     },
@@ -38,6 +42,7 @@ export const deliveriesPaths = {
       parameters: [param('IdParam')],
       requestBody: body('DeliveryStatusInput'),
       responses: {
+        413: payloadTooLarge,
         200: success('Estado actualizado', ref('Delivery')),
         400: errorResponse('Estado, repartidor o id inválido', [
           EXAMPLES.INVALID_DELIVERY_STATUS,
@@ -69,6 +74,7 @@ export const deliveriesPaths = {
           EXAMPLES.INVALID_ID,
         ]),
         404: notFound,
+        409: errorResponse('Se alcanzó la cantidad máxima de archivos del registro', [EXAMPLES.FILE_LIMIT_REACHED]),
         413: errorResponse('El archivo supera el tamaño máximo', [EXAMPLES.FILE_TOO_LARGE]),
         500: errorResponse('No se pudo guardar el archivo o error inesperado', [
           EXAMPLES.FILE_SAVE_ERROR,

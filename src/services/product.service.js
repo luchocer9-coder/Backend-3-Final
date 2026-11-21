@@ -5,6 +5,7 @@ import {
   ProductNotFoundError,
   InvalidProductStatusError,
 } from '../errors/custom-errors.js';
+import { parsePagination, buildPage } from './pagination.service.js';
 
 const getStatusFromStock = (stock) =>
   stock > 0 ? PRODUCT_STATUS.AVAILABLE : PRODUCT_STATUS.OUT_OF_STOCK;
@@ -22,8 +23,10 @@ const ensureNoStatus = (data) => {
 };
 
 class ProductService {
-  async getAll() {
-    return productRepository.getAll({ status: PRODUCT_STATUS.AVAILABLE });
+  async getAll(query = {}) {
+    const pagination = parsePagination(query);
+    const products = await productRepository.getAll({ status: PRODUCT_STATUS.AVAILABLE }, pagination);
+    return buildPage(products, pagination);
   }
 
   async getById(id) {

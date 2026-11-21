@@ -1,6 +1,6 @@
 import app from './app.js';
-import { config, missingEnvVars } from './config/env.config.js';
-import { connectDB } from './config/database.config.js';
+import { config, envErrors } from './config/env.config.js';
+import { connectDB, disconnectDB } from './config/database.config.js';
 import { logger } from './config/logger.config.js';
 
 // Registra la falla y deja que el proceso termine solo, así los logs llegan al archivo
@@ -9,9 +9,24 @@ const stopWithFatal = (message, error) => {
   process.exitCode = 1;
 };
 
+// Apagado ordenado: deja de aceptar peticiones, termina las que están en curso y cierra MongoDB.
+// Docker manda SIGTERM al detener el contenedor; Ctrl + C manda SIGINT
+const listenForShutdown = (server) => {
+  const shutdown = (signal) => {
+    logger.info(`Señal ${signal} recibida: cerrando el servidor`);
+    server.close(async () => {
+      await disconnectDB();
+      logger.info('Servidor cerrado');
+    });
+  };
+
+  process.once('SIGTERM', shutdown);
+  process.once('SIGINT', shutdown);
+};
+
 const start = async () => {
-  if (missingEnvVars.length > 0) {
-    stopWithFatal(`Faltan variables de entorno: ${missingEnvVars.join(', ')}. El servidor no se inicia`);
+  if (envErrors.length > 0) {
+    stopWithFatal(`Configuración inválida: ${envErrors.join('. ')}. El servidor no se inicia`);
     return;
   }
 
@@ -22,9 +37,11 @@ const start = async () => {
     return;
   }
 
-  app.listen(config.port, () => {
+  const server = app.listen(config.port, () => {
     logger.info(`Servidor ShipNow escuchando en el puerto ${config.port} (${config.nodeEnv})`);
   });
+
+  listenForShutdown(server);
 };
 
 start();

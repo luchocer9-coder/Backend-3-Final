@@ -1,7 +1,8 @@
 import fs from 'node:fs/promises';
 import { expect } from 'chai';
 import { DeliveryModel } from '../src/models/delivery.model.js';
-import { MAX_FILE_SIZE_MB } from '../src/config/multer.config.js';
+import { UserModel } from '../src/models/user.model.js';
+import { MAX_FILE_SIZE_MB, MAX_DOCUMENTS_PER_USER, MAX_RECEIPTS_PER_DELIVERY } from '../src/config/multer.config.js';
 import {
   request,
   clearDatabase,
@@ -160,6 +161,37 @@ describe('Carga de archivos', () => {
 
       expectError(res, 400, 'INVALID_ID');
     });
+
+    it(`responde 409 FILE_LIMIT_REACHED al superar ${MAX_DOCUMENTS_PER_USER} documentos y borra el archivo`, async () => {
+      const fakeDocument = {
+        originalName: 'viejo.pdf',
+        fileName: 'viejo.pdf',
+        path: 'uploads-test/documents/viejo.pdf',
+        mimeType: 'application/pdf',
+        size: 1,
+        documentType: 'ID_CARD',
+      };
+      await UserModel.updateOne(
+        { _id: client._id },
+        { documents: Array.from({ length: MAX_DOCUMENTS_PER_USER }, () => fakeDocument) },
+      );
+
+      const res = await uploadDocument(client._id, TEST_FILES.pdf, 'ID_CARD');
+
+      expectError(res, 409, 'FILE_LIMIT_REACHED');
+      expect(res.body.details).to.deep.equal({ max: MAX_DOCUMENTS_PER_USER });
+      expect(await countUploadedFiles('documents')).to.equal(0);
+    });
+
+    it('borra los archivos del usuario cuando se elimina el usuario', async () => {
+      await uploadDocument(client._id, TEST_FILES.pdf, 'ID_CARD');
+      expect(await countUploadedFiles('documents')).to.equal(1);
+
+      const res = await request.delete(`/api/users/${client._id}`);
+
+      expect(res.status).to.equal(204);
+      expect(await countUploadedFiles('documents')).to.equal(0);
+    });
   });
 
   describe('POST /api/deliveries/:id/receipts', () => {
@@ -204,6 +236,18 @@ describe('Carga de archivos', () => {
       const res = await uploadReceipt(delivery._id, TEST_FILES.txt);
 
       expectError(res, 400, 'INVALID_FILE_TYPE');
+    });
+
+    it(`responde 409 FILE_LIMIT_REACHED al superar ${MAX_RECEIPTS_PER_DELIVERY} comprobantes`, async () => {
+      for (let i = 0; i < MAX_RECEIPTS_PER_DELIVERY; i += 1) {
+        const ok = await uploadReceipt(delivery._id, TEST_FILES.png);
+        expect(ok.status).to.equal(201);
+      }
+
+      const res = await uploadReceipt(delivery._id, TEST_FILES.png);
+
+      expectError(res, 409, 'FILE_LIMIT_REACHED');
+      expect(await countUploadedFiles('receipts')).to.equal(MAX_RECEIPTS_PER_DELIVERY);
     });
   });
 });

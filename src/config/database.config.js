@@ -11,3 +11,10 @@ export const connectDB = async () => {
   mongoose.connection.on('reconnected', () => logger.info('Conexión con MongoDB restablecida'));
   mongoose.connection.on('error', (error) => logger.error('Error en la conexión con MongoDB', error));
 };
+
+export const disconnectDB = async () => {
+  // Es un cierre a propósito: no avisar que "se perdió" la conexión
+  mongoose.connection.removeAllListeners('disconnected');
+  await mongoose.disconnect();
+  logger.info('Conexión a MongoDB cerrada');
+};

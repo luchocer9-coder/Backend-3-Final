@@ -1,4 +1,4 @@
-import { ref, param, listOf, body, multipartBody, success, errorResponse, internalError, EXAMPLES } from '../helpers.js';
+import { ref, param, listOf, paginated, listErrors, payloadTooLarge, body, multipartBody, success, errorResponse, internalError, EXAMPLES } from '../helpers.js';
 
 const notFound = errorResponse('No existe el usuario', [EXAMPLES.USER_NOT_FOUND]);
 
@@ -7,9 +7,11 @@ export const usersPaths = {
     get: {
       tags: ['Users'],
       summary: 'Listar usuarios',
-      description: 'Devuelve todos los usuarios ordenados por nombre, sin contraseña.',
+      description: 'Devuelve los usuarios paginados y ordenados por nombre, sin contraseña ni documentos.',
+      parameters: [param('PageParam'), param('LimitParam'), param('RoleFilter')],
       responses: {
-        200: success('Lista de usuarios', listOf('User')),
+        200: paginated('Página de usuarios', 'UserListItem'),
+        400: listErrors,
         500: internalError,
       },
     },
@@ -19,6 +21,7 @@ export const usersPaths = {
       description: 'Crea un usuario con rol USER. La contraseña se guarda encriptada y no se devuelve.',
       requestBody: body('UserInput'),
       responses: {
+        413: payloadTooLarge,
         201: success('Usuario creado', ref('User')),
         400: errorResponse('Datos inválidos', [EXAMPLES.INVALID_PASSWORD, EXAMPLES.VALIDATION_ERROR, EXAMPLES.INVALID_JSON]),
         409: errorResponse('El email ya está registrado', [EXAMPLES.DUPLICATE_KEY]),
@@ -45,6 +48,7 @@ export const usersPaths = {
       parameters: [param('IdParam')],
       requestBody: body('UserUpdateInput'),
       responses: {
+        413: payloadTooLarge,
         200: success('Usuario actualizado', ref('User')),
         400: errorResponse('Datos inválidos', [
           EXAMPLES.INVALID_ID,
@@ -90,6 +94,7 @@ export const usersPaths = {
           EXAMPLES.INVALID_DOCUMENT_TYPE,
         ]),
         404: notFound,
+        409: errorResponse('Se alcanzó la cantidad máxima de archivos del registro', [EXAMPLES.FILE_LIMIT_REACHED]),
         413: errorResponse('El archivo supera el tamaño máximo', [EXAMPLES.FILE_TOO_LARGE]),
         500: errorResponse('No se pudo guardar el archivo o error inesperado', [
           EXAMPLES.FILE_SAVE_ERROR,

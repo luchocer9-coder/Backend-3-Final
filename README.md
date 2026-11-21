@@ -11,14 +11,16 @@ API REST con Node.js, Express y MongoDB para gestionar usuarios, productos, pedi
    npm install
    ```
 
-3. Crear un archivo `.env` a partir de `.env.example` y completar `PORT`, `MONGODB_URI` y `NODE_ENV`.
+3. Crear un archivo `.env` a partir de `.env.example` y completar `PORT`, `MONGODB_URI` y `NODE_ENV`. `LOG_LEVEL` y `API_URL` son opcionales.
 4. Iniciar en modo desarrollo:
 
    ```bash
    npm run dev
    ```
 
-Si falta una variable obligatoria, la aplicación muestra cuál es y no arranca.
+Si falta una variable obligatoria o tiene un valor inválido, la aplicación muestra el problema y no arranca.
+
+Para correr los tests, ver la sección [Testing](#testing). Para producción y Docker, ver [Producción y Docker](#producción-y-docker).
 
 ## Arquitectura
 
@@ -198,6 +200,11 @@ Los services detectan los errores y los lanzan. Los controllers y las rutas no a
 | `FILE_UPLOAD_ERROR` | 400 | El formulario multipart está mal armado |
 | `FILE_TOO_LARGE` | 413 | El archivo supera los 5 MB |
 | `FILE_SAVE_ERROR` | 500 | No se pudo guardar el archivo en el servidor |
+| `INVALID_PAGINATION` | 400 | `page` o `limit` no son enteros positivos, o `limit` supera 50 |
+| `INVALID_FILTER` | 400 | Un filtro de un listado tiene un valor que no existe |
+| `INTERNAL_ENDPOINT_DISABLED` | 403 | Se usa un endpoint de mocks o de logger con `NODE_ENV=production` |
+| `FILE_LIMIT_REACHED` | 409 | El usuario o la entrega ya tienen la cantidad máxima de archivos |
+| `PAYLOAD_TOO_LARGE` | 413 | El body JSON supera los 100 KB |
 | `MOCK_SEED_FAILED` | 500 | MongoDB falló durante la carga de datos de prueba |
 | `INTERNAL_ERROR` | 500 | Error inesperado |
 
@@ -394,8 +401,10 @@ tests/
 ├── mocks.test.js
 ├── logger.test.js
 ├── uploads.test.js     # Carga de documentos y comprobantes
+├── pagination.test.js  # Paginación y filtros de los listados
+├── production.test.js  # Variables de entorno y endpoints internos
 ├── docs.test.js        # Swagger y coherencia entre la documentación y la API
-└── general.test.js     # Health check y ruta inexistente
+└── general.test.js     # Health check, ruta inexistente y body demasiado grande
 ```
 
 ### Módulos cubiertos
@@ -408,6 +417,8 @@ tests/
 | Mocks | Generar usuarios, repartidores y pedidos relacionados; insertar usuarios y datasets | Cantidad negativa, no numérica, decimal, cero o mayor a 100, sin guardar nada |
 | Logger | Genera los 6 niveles y responde la estructura esperada | Método no permitido |
 | Swagger | La página carga y contiene la documentación de ShipNow | Ruta inexistente |
+| Paginación | Página por defecto y pedida, página vacía, filtros por rol, estado, prioridad, cliente y repartidor, listados sin documentos ni comprobantes | `page` o `limit` inválidos, `limit` mayor a 50, filtros con valores inexistentes |
+| Producción | Health check sin datos sensibles, validación de variables, endpoints internos fuera de producción | Variables faltantes o inválidas, endpoints internos en producción, body demasiado grande |
 | Archivos | Subir documentos (incluida la licencia de un repartidor), acumularlos en el usuario, subir comprobantes de una entrega | Falta el archivo, tipo de documento inválido o no permitido para el rol, tipo de archivo no permitido, extensión falsa, tamaño superado, campo incorrecto, usuario o entrega inexistente, id inválido |
 
 Los errores se validan con el formato del módulo de errores: status HTTP, `code` y `message` del diccionario, `details`, `path` y `timestamp`.
@@ -492,3 +503,141 @@ curl.exe -X POST "http://localhost:8080/api/users/ID_DEL_USUARIO/documents" -F "
 ```
 
 Los eventos de carga quedan en los logs: carga exitosa y comprobante asociado (`info`), intento de tipo no permitido y otros errores esperados (`warning`), y fallas al guardar (`error`).
+
+## Producción y Docker
+
+### Variables de entorno
+
+| Variable | Obligatoria | Descripción |
+|---|---|---|
+| `PORT` | Sí | Puerto donde escucha la API. En Docker, `8080` |
+| `MONGODB_URI` | Sí | URI de MongoDB, con `mongodb://` o `mongodb+srv://` |
+| `NODE_ENV` | Sí | `development`, `test` o `production` |
+| `LOG_LEVEL` | No | Nivel mínimo de logs: `fatal`, `error`, `warning`, `info`, `http` o `debug`. Por defecto, `info` en producción y `debug` en el resto |
+| `API_URL` | No | URL pública de la API, la que muestra Swagger. Por defecto, `http://localhost:PORT` |
+
+Hay un archivo de ejemplo por entorno, sin valores sensibles:
+
+| Archivo de ejemplo | Se copia como | Para qué |
+|---|---|---|
+| `.env.example` | `.env` | Desarrollo (`npm run dev`) |
+| `.env.test.example` | `.env.test` | Tests (`npm test`) |
+| `.env.production.example` | `.env.production` | Contenedor Docker |
+
+**La app valida la configuración al iniciar:** si falta una variable obligatoria o tiene un valor inválido (un puerto que no es número, una URI sin `mongodb://`, un entorno o nivel de logs inexistente), registra un log `fatal` con el problema y no arranca. Tampoco arranca si no se puede conectar a MongoDB.
+
+No hay valores sensibles escritos en el código: todo sale de las variables de entorno.
+
+### Cómo correr la API
+
+| Qué | Comando |
+|---|---|
+| Desarrollo, con reinicio automático | `npm run dev` |
+| Producción, sin Docker | `npm start` |
+| Tests | `npm test` |
+| Swagger | `http://localhost:PORT/api/docs` |
+
+### Docker
+
+La imagen usa `node:24-alpine`, instala solo las dependencias de producción, corre con un usuario sin permisos de administrador y arranca la API en modo producción en el puerto **8080**.
+
+**1. Construir la imagen:**
+
+```bash
+docker build -t shipnow-api .
+```
+
+**2. Crear `.env.production`** a partir de `.env.production.example`, con la URI de MongoDB. Si la base es de Atlas, la URI es la misma que en `.env`. Si MongoDB corre en la propia computadora, dentro del contenedor no se usa `localhost`, sino `host.docker.internal`, por ejemplo `mongodb://host.docker.internal:27017/shipnow`.
+
+**3. Ejecutar el contenedor:**
+
+```bash
+docker run -d --name shipnow --env-file .env.production -p 8080:8080 -v shipnow-uploads:/app/uploads -v shipnow-logs:/app/logs shipnow-api
+```
+
+| Parte | Para qué |
+|---|---|
+| `--env-file .env.production` | Pasa las variables de entorno desde un archivo externo, que no está dentro de la imagen |
+| `-p 8080:8080` | Publica el puerto 8080 del contenedor en el 8080 de la computadora |
+| `-v shipnow-uploads:/app/uploads` | Guarda los archivos subidos en un volumen, para no perderlos si se borra el contenedor |
+| `-v shipnow-logs:/app/logs` | Lo mismo para los archivos de logs |
+
+**4. Probarlo:**
+
+- Health check: `http://localhost:8080/api/health`
+- Swagger: `http://localhost:8080/api/docs`
+- Un endpoint principal: `http://localhost:8080/api/users?limit=5`
+
+**Otros comandos útiles:**
+
+```bash
+docker logs -f shipnow   # Ver los logs en vivo
+docker ps                # Ver si el contenedor está "healthy"
+docker stop shipnow      # Detener la API de forma ordenada
+docker rm shipnow        # Borrar el contenedor (los volúmenes quedan)
+```
+
+**Detalles del Dockerfile:**
+
+- Copia primero `package*.json` e instala las dependencias con `npm ci --omit=dev`. Así, si solo cambia el código, Docker reutiliza las dependencias ya instaladas y el build es más rápido.
+- Copia solo la carpeta `src`. El `.dockerignore` deja afuera `node_modules`, los `.env`, `.git`, `logs`, `uploads`, los tests, `coverage` y los archivos temporales.
+- Tiene un `HEALTHCHECK` que consulta `/api/health` cada 30 segundos. `docker ps` muestra si el contenedor está `healthy`.
+- Ejecuta `node src/server.js`, el mismo comando del script `start`, pero sin pasar por npm. Así Node recibe la señal de apagado de `docker stop` y el servidor se cierra en orden: deja de aceptar peticiones, termina las que están en curso y cierra la conexión con MongoDB.
+
+### Health check
+
+`GET /api/health` responde `200` si la API y la base funcionan, y `503` si no hay conexión con la base:
+
+```json
+{
+  "status": "ok",
+  "environment": "production",
+  "uptime": 3600,
+  "timestamp": "2026-11-21T03:00:00.000Z",
+  "database": "connected"
+}
+```
+
+No expone información sensible: ni la URI de la base, ni credenciales, ni versiones de dependencias.
+
+### Endpoints internos en producción
+
+| Endpoint | En producción | Por qué |
+|---|---|---|
+| `/api/mocks/*` | Bloqueado: responde `403 INTERNAL_ENDPOINT_DISABLED` | Genera y carga datos falsos. En producción podría llenar la base real de datos de prueba |
+| `/api/loggerTest` | Bloqueado: responde `403 INTERNAL_ENDPOINT_DISABLED` | Escribe logs falsos de error y fatal, que ensuciarían los logs reales y podrían disparar alertas |
+| `/api/docs` (Swagger) | Disponible | Solo muestra cómo usar la API. No tiene datos ni credenciales, y es útil para quien consuma la API |
+
+El bloqueo está en `src/middlewares/internal-only.middleware.js` y se aplica en `src/app.js`. La carga de mocks, además, ya tenía su propia protección en el service.
+
+### Performance
+
+- **Listados paginados:** `GET /api/users`, `/api/orders`, `/api/deliveries` y `/api/products` devuelven 10 resultados por defecto y como máximo 50, con `page` y `limit`. Aceptan filtros: usuarios por `role`; pedidos por `status`, `priority` y `user`; entregas por `status` y `driver`. Cada respuesta incluye `pagination`:
+
+  ```json
+  { "page": 2, "limit": 10, "total": 42, "totalPages": 5, "hasNextPage": true, "hasPrevPage": true }
+  ```
+
+- **Respuestas livianas:** los listados no incluyen los documentos de los usuarios ni los comprobantes de las entregas. Esos datos se ven al consultar un registro por id.
+- **Índices en MongoDB** para los filtros y ordenamientos más usados: pedidos por cliente y por estado, entregas por repartidor y por estado, usuarios por rol.
+- **Respuestas comprimidas** con `compression`.
+- **Límite de 100 KB** para los body JSON.
+- **Sin operaciones que bloqueen el Event Loop:** el acceso a archivos y el encriptado de contraseñas son asíncronos.
+- **Logs medidos:** en producción, el nivel por defecto es `info`, así que no se registra cada petición (`http`) ni los detalles de desarrollo (`debug`).
+
+### Logs y uploads
+
+- **Logs:** se guardan en `logs/`, con un archivo por día y como máximo 10 MB cada uno. Se conservan 14 días.
+- **Uploads:** se guardan en `uploads/`. Solo PDF, JPG y PNG de hasta 5 MB, como máximo 10 documentos por usuario y 5 comprobantes por entrega. Si se elimina un usuario, también se borran sus archivos.
+- **En Docker,** las dos carpetas se montan como volúmenes para no perder los datos al recrear el contenedor.
+- **En un despliegue con varias instancias,** conviene guardar los archivos en un servicio externo (por ejemplo, un bucket de almacenamiento) y enviar los logs a un servicio centralizado, porque cada contenedor tiene su propio disco.
+
+### Archivos que no se suben al repositorio
+
+Están en `.gitignore`:
+
+- `node_modules/`
+- `.env`, `.env.test` y `.env.production`, porque tienen datos sensibles. Sí se suben los `.example`.
+- `logs/`
+- `uploads/` y `uploads-test/`
+- `coverage/`

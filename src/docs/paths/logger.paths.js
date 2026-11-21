@@ -1,4 +1,4 @@
-import { ref, json } from '../helpers.js';
+import { ref, json, internalDisabled } from '../helpers.js';
 
 export const loggerPaths = {
   '/api/loggerTest': {
@@ -8,9 +8,10 @@ export const loggerPaths = {
       description:
         'Herramienta interna de validación, no es una funcionalidad del negocio. Genera un log en cada nivel ' +
         '(debug, http, info, warning, error y fatal) para comprobar que aparecen en consola y en los archivos de logs/. ' +
-        'En development se ven todos; en production, desde info.',
+        'Se ven los niveles desde LOG_LEVEL. No está disponible en producción: responde 403.',
       responses: {
         200: json('Logs generados y niveles visibles según el entorno', ref('LoggerTestResult')),
+        403: internalDisabled,
       },
     },
   },

@@ -1,5 +1,5 @@
 import mongoose from 'mongoose';
-import { config, missingEnvVars } from '../src/config/env.config.js';
+import { config, envErrors } from '../src/config/env.config.js';
 import { clearDatabase, clearUploads, MODELS } from './helpers.js';
 
 // Hooks globales: corren una vez antes y después de toda la suite
@@ -9,8 +9,8 @@ export const mochaHooks = {
       throw new Error('Los tests tienen que correr con NODE_ENV=test. Usá npm test');
     }
 
-    if (missingEnvVars.length > 0) {
-      throw new Error(`Faltan variables en .env.test: ${missingEnvVars.join(', ')}`);
+    if (envErrors.length > 0) {
+      throw new Error(`Configuración inválida en .env.test: ${envErrors.join('. ')}`);
     }
 
     await mongoose.connect(config.mongoUri);

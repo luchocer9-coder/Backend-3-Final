@@ -6,9 +6,12 @@ import {
   DeliveryNotFoundError,
   InvalidDeliveryStatusError,
   InvalidDeliveryDriverError,
+  FileLimitReachedError,
 } from '../errors/custom-errors.js';
 import { logger } from '../config/logger.config.js';
 import { buildFileMetadata, ensureFile, withFileCleanup } from './file.service.js';
+import { parsePagination, parseEnumFilter, parseIdFilter, compactFilters, buildPage } from './pagination.service.js';
+import { MAX_RECEIPTS_PER_DELIVERY } from '../config/multer.config.js';
 
 const ensureValidId = (id) => {
   if (!deliveryRepository.isValidId(id)) {
@@ -30,8 +33,13 @@ const ensureDriver = async (driverId) => {
 };
 
 class DeliveryService {
-  async getAll() {
-    return deliveryRepository.getAll();
+  async getAll(query = {}) {
+    const pagination = parsePagination(query);
+    const filters = compactFilters({
+      status: parseEnumFilter('status', query.status, Object.values(DELIVERY_STATUS)),
+      driver: parseIdFilter('driver', query.driver, deliveryRepository.isValidId),
+    });
+    return buildPage(await deliveryRepository.getAll(filters, pagination), pagination);
   }
 
   async getById(id) {
@@ -74,7 +82,11 @@ class DeliveryService {
     ensureFile(file);
 
     return withFileCleanup(file, async () => {
-      await this.getById(id);
+      const delivery = await this.getById(id);
+
+      if (delivery.receipts.length >= MAX_RECEIPTS_PER_DELIVERY) {
+        throw new FileLimitReachedError(MAX_RECEIPTS_PER_DELIVERY);
+      }
 
       const metadata = buildFileMetadata(file, DOCUMENT_TYPES.DELIVERY_RECEIPT);
       const updatedDelivery = await deliveryRepository.addReceipt(id, metadata);

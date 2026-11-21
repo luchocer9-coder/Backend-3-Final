@@ -63,3 +63,19 @@ export const USER_DOCUMENT_TYPES_BY_ROLE = Object.freeze({
   [USER_ROLES.DRIVER]: [DOCUMENT_TYPES.ID_CARD, DOCUMENT_TYPES.PROOF_OF_ADDRESS, DOCUMENT_TYPES.DRIVER_LICENSE],
   [USER_ROLES.ADMIN]: [DOCUMENT_TYPES.ID_CARD, DOCUMENT_TYPES.PROOF_OF_ADDRESS],
 });
+
+export const ENVIRONMENTS = Object.freeze({
+  DEVELOPMENT: 'development',
+  TEST: 'test',
+  PRODUCTION: 'production',
+});
+
+// Niveles del logger: cuanto más bajo el número, más grave es el evento
+export const LOG_LEVELS = Object.freeze({
+  fatal: 0,
+  error: 1,
+  warning: 2,
+  info: 3,
+  http: 4,
+  debug: 5,
+});

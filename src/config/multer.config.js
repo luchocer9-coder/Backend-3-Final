@@ -21,6 +21,10 @@ export const FILE_FIELD = 'file';
 
 export const MAX_FILE_SIZE_MB = 5;
 
+// Cantidad máxima de archivos por registro: los uploads no son un almacenamiento ilimitado
+export const MAX_DOCUMENTS_PER_USER = 10;
+export const MAX_RECEIPTS_PER_DELIVERY = 5;
+
 // Tipos permitidos y sus extensiones válidas
 export const ALLOWED_FILE_TYPES = Object.freeze({
   'application/pdf': ['.pdf'],

@@ -1,6 +1,8 @@
 import mongoose from 'mongoose';
 import { DeliveryModel } from '../models/delivery.model.js';
 
+// En los listados no se devuelven los comprobantes, para que la respuesta sea liviana
+const LIST_FIELDS = 'order driver status deliveredAt createdAt';
 const PUBLIC_FIELDS = 'order driver status deliveredAt receipts createdAt';
 const ORDER_FIELDS = 'address total status priority';
 const DRIVER_FIELDS = 'name email';
@@ -10,13 +12,19 @@ class DeliveryRepository {
     return mongoose.isObjectIdOrHexString(id);
   }
 
-  async getAll(filters = {}) {
-    return DeliveryModel.find(filters)
-      .select(PUBLIC_FIELDS)
-      .populate('order', ORDER_FIELDS)
-      .populate('driver', DRIVER_FIELDS)
-      .sort({ createdAt: -1 })
-      .lean();
+  async getAll(filters, { page, limit }) {
+    const [items, total] = await Promise.all([
+      DeliveryModel.find(filters)
+        .select(LIST_FIELDS)
+        .populate('order', ORDER_FIELDS)
+        .populate('driver', DRIVER_FIELDS)
+        .sort({ createdAt: -1, _id: -1 })
+        .skip((page - 1) * limit)
+        .limit(limit)
+        .lean(),
+      DeliveryModel.countDocuments(filters),
+    ]);
+    return { items, total };
   }
 
   async getById(id) {

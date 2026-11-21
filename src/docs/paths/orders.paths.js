@@ -1,4 +1,4 @@
-import { ref, param, listOf, body, success, errorResponse, internalError, EXAMPLES } from '../helpers.js';
+import { ref, param, listOf, paginated, listErrors, payloadTooLarge, body, success, errorResponse, internalError, EXAMPLES } from '../helpers.js';
 
 const notFound = errorResponse('No existe el pedido', [EXAMPLES.ORDER_NOT_FOUND]);
 
@@ -7,9 +7,17 @@ export const ordersPaths = {
     get: {
       tags: ['Orders'],
       summary: 'Listar pedidos',
-      description: 'Devuelve los pedidos del más nuevo al más viejo, con los datos del cliente.',
+      description: 'Devuelve los pedidos paginados, del más nuevo al más viejo, con los datos del cliente.',
+      parameters: [
+        param('PageParam'),
+        param('LimitParam'),
+        param('OrderStatusFilter'),
+        param('PriorityFilter'),
+        param('UserFilter'),
+      ],
       responses: {
-        200: success('Lista de pedidos', listOf('Order')),
+        200: paginated('Página de pedidos', 'Order'),
+        400: listErrors,
         500: internalError,
       },
     },
@@ -21,6 +29,7 @@ export const ordersPaths = {
         'También crea su entrega en estado PENDING_ASSIGNMENT, sin repartidor.',
       requestBody: body('OrderInput'),
       responses: {
+        413: payloadTooLarge,
         201: success('Pedido creado', ref('Order')),
         400: errorResponse('Datos inválidos', [
           EXAMPLES.INVALID_ID,
@@ -57,6 +66,7 @@ export const ordersPaths = {
       parameters: [param('IdParam')],
       requestBody: body('OrderStatusInput'),
       responses: {
+        413: payloadTooLarge,
         200: success('Estado actualizado', ref('Order')),
         400: errorResponse('Estado o id inválido', [
           EXAMPLES.INVALID_ORDER_STATUS,

@@ -1,16 +1,9 @@
 import winston from 'winston';
 import 'winston-daily-rotate-file';
 import { config } from './env.config.js';
+import { LOG_LEVELS } from '../constants/index.js';
 
-// Cuanto más bajo el número, más grave es el evento
-export const LOG_LEVELS = Object.freeze({
-  fatal: 0,
-  error: 1,
-  warning: 2,
-  info: 3,
-  http: 4,
-  debug: 5,
-});
+export { LOG_LEVELS };
 
 const LEVEL_COLORS = {
   fatal: 'magenta',
@@ -24,8 +17,8 @@ const LEVEL_COLORS = {
 const LOGS_DIR = 'logs';
 const LONGEST_LEVEL = 'warning'.length;
 
-// En desarrollo se ve todo; en producción, desde info hacia arriba
-export const MIN_LEVEL = config.isProduction ? 'info' : 'debug';
+// Nivel mínimo: LOG_LEVEL, o por defecto info en producción y debug en el resto
+export const MIN_LEVEL = config.logLevel;
 
 winston.addColors(LEVEL_COLORS);
 

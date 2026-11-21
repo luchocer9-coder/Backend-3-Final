@@ -1,4 +1,4 @@
-import { ref, param, listOf, body, success, errorResponse, internalError, EXAMPLES } from '../helpers.js';
+import { ref, param, listOf, paginated, listErrors, payloadTooLarge, body, success, errorResponse, internalError, EXAMPLES } from '../helpers.js';
 
 const notFound = errorResponse('No existe el producto', [EXAMPLES.PRODUCT_NOT_FOUND]);
 
@@ -7,9 +7,11 @@ export const productsPaths = {
     get: {
       tags: ['Products'],
       summary: 'Listar productos disponibles',
-      description: 'Devuelve solo los productos con estado AVAILABLE, ordenados por nombre.',
+      description: 'Devuelve los productos con estado AVAILABLE, paginados y ordenados por nombre.',
+      parameters: [param('PageParam'), param('LimitParam')],
       responses: {
-        200: success('Lista de productos', listOf('Product')),
+        200: paginated('Página de productos', 'Product'),
+        400: listErrors,
         500: internalError,
       },
     },
@@ -19,6 +21,7 @@ export const productsPaths = {
       description: 'El estado se calcula solo: AVAILABLE si hay stock y OUT_OF_STOCK si no.',
       requestBody: body('ProductInput'),
       responses: {
+        413: payloadTooLarge,
         201: success('Producto creado', ref('Product')),
         400: errorResponse('Datos inválidos', [
           EXAMPLES.INVALID_PRODUCT_STATUS,
@@ -48,6 +51,7 @@ export const productsPaths = {
       parameters: [param('IdParam')],
       requestBody: body('ProductUpdateInput'),
       responses: {
+        413: payloadTooLarge,
         200: success('Producto actualizado', ref('Product')),
         400: errorResponse('Datos inválidos', [
           EXAMPLES.INVALID_ID,

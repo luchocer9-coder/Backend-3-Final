@@ -9,12 +9,18 @@ class OrderRepository {
     return mongoose.isObjectIdOrHexString(id);
   }
 
-  async getAll(filters = {}) {
-    return OrderModel.find(filters)
-      .select(PUBLIC_FIELDS)
-      .populate('user', USER_FIELDS)
-      .sort({ createdAt: -1 })
-      .lean();
+  async getAll(filters, { page, limit }) {
+    const [items, total] = await Promise.all([
+      OrderModel.find(filters)
+        .select(PUBLIC_FIELDS)
+        .populate('user', USER_FIELDS)
+        .sort({ createdAt: -1, _id: -1 })
+        .skip((page - 1) * limit)
+        .limit(limit)
+        .lean(),
+      OrderModel.countDocuments(filters),
+    ]);
+    return { items, total };
   }
 
   async getById(id) {

@@ -1,7 +1,10 @@
-import { ref, param, json, errorResponse, EXAMPLES } from '../helpers.js';
+import { ref, param, json, errorResponse, internalDisabled, EXAMPLES } from '../helpers.js';
 
 const invalidQty = errorResponse('Cantidad inválida', [EXAMPLES.NEGATIVE_MOCK_QTY, EXAMPLES.INVALID_MOCK_QTY]);
-const seedForbidden = errorResponse('Carga no permitida con NODE_ENV=production', [EXAMPLES.MOCK_SEED_FORBIDDEN]);
+const seedForbidden = errorResponse('Carga no permitida con NODE_ENV=production', [
+  EXAMPLES.INTERNAL_ENDPOINT_DISABLED,
+  EXAMPLES.MOCK_SEED_FORBIDDEN,
+]);
 const seedFailed = errorResponse('MongoDB falló durante la carga. Se borra lo que se llegó a guardar', [
   EXAMPLES.MOCK_SEED_FAILED,
 ]);
@@ -18,6 +21,7 @@ export const mocksPaths = {
       responses: {
         200: json('Usuarios simulados', { type: 'array', items: ref('MockUser') }),
         400: invalidQty,
+        403: internalDisabled,
       },
     },
   },
@@ -30,6 +34,7 @@ export const mocksPaths = {
       responses: {
         200: json('Repartidores simulados', { type: 'array', items: ref('MockUser') }),
         400: invalidQty,
+        403: internalDisabled,
       },
     },
   },
@@ -44,6 +49,7 @@ export const mocksPaths = {
       responses: {
         200: json('Usuarios, pedidos y entregas relacionados', ref('MockDataset')),
         400: invalidQty,
+        403: internalDisabled,
       },
     },
   },

@@ -1,6 +1,8 @@
 import mongoose from 'mongoose';
 import { UserModel } from '../models/user.model.js';
 
+// En los listados no se devuelven los documentos, para que la respuesta sea liviana
+const LIST_FIELDS = 'name email role';
 const PUBLIC_FIELDS = 'name email role documents';
 
 class UserRepository {
@@ -8,11 +10,17 @@ class UserRepository {
     return mongoose.isObjectIdOrHexString(id);
   }
 
-  async getAll(filters = {}) {
-    return UserModel.find(filters)
-      .select(PUBLIC_FIELDS)
-      .sort({ name: 1 })
-      .lean();
+  async getAll(filters, { page, limit }) {
+    const [items, total] = await Promise.all([
+      UserModel.find(filters)
+        .select(LIST_FIELDS)
+        .sort({ name: 1, _id: 1 })
+        .skip((page - 1) * limit)
+        .limit(limit)
+        .lean(),
+      UserModel.countDocuments(filters),
+    ]);
+    return { items, total };
   }
 
   async getById(id) {

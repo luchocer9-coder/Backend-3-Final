@@ -6,9 +6,12 @@ import {
   UserNotFoundError,
   InvalidPasswordError,
   InvalidDocumentTypeError,
+  FileLimitReachedError,
 } from '../errors/custom-errors.js';
 import { buildFileMetadata, ensureFile, moveFile, withFileCleanup } from './file.service.js';
-import { UPLOAD_FOLDERS } from '../config/multer.config.js';
+import { parsePagination, parseEnumFilter, compactFilters, buildPage } from './pagination.service.js';
+import { fileStorageRepository } from '../repositories/file-storage.repository.js';
+import { UPLOAD_FOLDERS, MAX_DOCUMENTS_PER_USER } from '../config/multer.config.js';
 import { logger } from '../config/logger.config.js';
 
 const MIN_PASSWORD_LENGTH = 8;
@@ -29,8 +32,10 @@ const hashPassword = async (password) => {
 };
 
 class UserService {
-  async getAll() {
-    return userRepository.getAll();
+  async getAll(query = {}) {
+    const pagination = parsePagination(query);
+    const filters = compactFilters({ role: parseEnumFilter('role', query.role, Object.values(USER_ROLES)) });
+    return buildPage(await userRepository.getAll(filters, pagination), pagination);
   }
 
   async getById(id) {
@@ -79,6 +84,10 @@ class UserService {
       throw new UserNotFoundError(id);
     }
 
+    // Los archivos del usuario se borran con él: no quedan archivos sin dueño en el servidor
+    await Promise.all(deletedUser.documents.map((document) => fileStorageRepository.remove(document.path)));
+    logger.info(`Usuario ${id} eliminado junto con ${deletedUser.documents.length} documentos`);
+
     return deletedUser;
   }
 
@@ -99,6 +108,10 @@ class UserService {
 
       if (!allowed.includes(documentType)) {
         throw new InvalidDocumentTypeError(documentType, allowed);
+      }
+
+      if (user.documents.length >= MAX_DOCUMENTS_PER_USER) {
+        throw new FileLimitReachedError(MAX_DOCUMENTS_PER_USER);
       }
 
       // Las licencias de conducir van a su propia carpeta

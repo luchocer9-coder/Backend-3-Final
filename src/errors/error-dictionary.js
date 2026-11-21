@@ -4,6 +4,22 @@ export const ERRORS = Object.freeze({
   INVALID_JSON: { code: 'INVALID_JSON', statusCode: 400, message: 'El cuerpo de la petición no es un JSON válido' },
   VALIDATION_ERROR: { code: 'VALIDATION_ERROR', statusCode: 400, message: 'Los datos enviados no son válidos' },
   DUPLICATE_KEY: { code: 'DUPLICATE_KEY', statusCode: 409, message: 'Ya existe un registro con esos datos' },
+  PAYLOAD_TOO_LARGE: {
+    code: 'PAYLOAD_TOO_LARGE',
+    statusCode: 413,
+    message: 'El cuerpo de la petición supera el tamaño máximo permitido',
+  },
+  INVALID_PAGINATION: {
+    code: 'INVALID_PAGINATION',
+    statusCode: 400,
+    message: 'Los parámetros de paginación no son válidos',
+  },
+  INVALID_FILTER: { code: 'INVALID_FILTER', statusCode: 400, message: 'El filtro enviado no es válido' },
+  INTERNAL_ENDPOINT_DISABLED: {
+    code: 'INTERNAL_ENDPOINT_DISABLED',
+    statusCode: 403,
+    message: 'Este endpoint es una herramienta interna y no está disponible en producción',
+  },
   ROUTE_NOT_FOUND: { code: 'ROUTE_NOT_FOUND', statusCode: 404, message: 'La ruta solicitada no existe' },
   INTERNAL_ERROR: { code: 'INTERNAL_ERROR', statusCode: 500, message: 'Error interno del servidor' },
 
@@ -67,6 +83,11 @@ export const ERRORS = Object.freeze({
     code: 'INVALID_DOCUMENT_TYPE',
     statusCode: 400,
     message: 'El tipo de documento no es válido para este usuario',
+  },
+  FILE_LIMIT_REACHED: {
+    code: 'FILE_LIMIT_REACHED',
+    statusCode: 409,
+    message: 'Se alcanzó la cantidad máxima de archivos para este registro',
   },
   FILE_UPLOAD_ERROR: { code: 'FILE_UPLOAD_ERROR', statusCode: 400, message: 'No se pudo procesar la carga del archivo' },
   FILE_SAVE_ERROR: { code: 'FILE_SAVE_ERROR', statusCode: 500, message: 'No se pudo guardar el archivo en el servidor' },
