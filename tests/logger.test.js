@@ -1,4 +1,6 @@
 import { expect } from 'chai';
+import winston from 'winston';
+import { logger } from '../src/config/logger.config.js';
 import { request } from './helpers.js';
 
 describe('Logger - /api/loggerTest', () => {
@@ -18,5 +20,14 @@ describe('Logger - /api/loggerTest', () => {
 
     expect(res.status).to.equal(404);
     expect(res.body.code).to.equal('ROUTE_NOT_FOUND');
+  });
+
+  it('escribe en error.log y combined.log, y no usa la consola fuera de desarrollo', () => {
+    const files = logger.transports
+      .filter((transport) => transport instanceof winston.transports.File)
+      .map((transport) => `${transport.filename}:${transport.level}`);
+
+    expect(files).to.have.members(['error.log:error', 'combined.log:debug']);
+    expect(logger.transports.some((transport) => transport instanceof winston.transports.Console)).to.equal(false);
   });
 });

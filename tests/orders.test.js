@@ -158,4 +158,124 @@ describe('Orders - /api/orders', () => {
       expectError(res, 404, 'ORDER_NOT_FOUND');
     });
   });
+
+  describe('PUT /api/orders/:id', () => {
+    it('edita un pedido PENDING y recalcula el total', async () => {
+      const order = await createOrder(client._id);
+
+      const res = await request.put(`/api/orders/${order._id}`).send({
+        address: 'Calle Falsa 123, Córdoba',
+        priority: 'LOW',
+        items: [{ description: 'Sobre', quantity: 3, unitPrice: 200 }],
+      });
+
+      expect(res.status).to.equal(200);
+      expect(res.body.payload).to.include({ address: 'Calle Falsa 123, Córdoba', priority: 'LOW', total: 600 });
+      expect(res.body.payload.status).to.equal('PENDING');
+    });
+
+    it('no cambia el cliente ni el estado aunque se envíen', async () => {
+      const other = await createClient();
+      const order = await createOrder(client._id);
+
+      const res = await request
+        .put(`/api/orders/${order._id}`)
+        .send({ user: String(other._id), status: 'DELIVERED', address: 'Otra 1' });
+
+      expect(res.status).to.equal(200);
+      expect(res.body.payload.status).to.equal('PENDING');
+      expect(res.body.payload.user._id).to.equal(String(client._id));
+    });
+
+    it('responde 409 ORDER_NOT_MODIFIABLE si el pedido ya no está PENDING', async () => {
+      const order = await createOrder(client._id);
+      await request.patch(`/api/orders/${order._id}/status`).send({ status: 'PREPARING' });
+
+      const res = await request.put(`/api/orders/${order._id}`).send({ address: 'Otra 1' });
+
+      expectError(res, 409, 'ORDER_NOT_MODIFIABLE');
+      expect(res.body.details).to.deep.equal({ status: 'PREPARING', allowed: ['PENDING'] });
+    });
+
+    it('responde 400 INVALID_ORDER_ITEMS si se envía una lista de items vacía', async () => {
+      const order = await createOrder(client._id);
+
+      const res = await request.put(`/api/orders/${order._id}`).send({ items: [] });
+
+      expectError(res, 400, 'INVALID_ORDER_ITEMS');
+    });
+
+    it('responde 404 ORDER_NOT_FOUND si el pedido no existe', async () => {
+      const res = await request.put(`/api/orders/${NON_EXISTENT_ID}`).send({ address: 'Otra 1' });
+
+      expectError(res, 404, 'ORDER_NOT_FOUND');
+    });
+  });
+
+  describe('DELETE /api/orders/:id', () => {
+    it('elimina un pedido PENDING junto con su entrega', async () => {
+      const order = await createOrder(client._id);
+
+      const res = await request.delete(`/api/orders/${order._id}`);
+
+      expect(res.status).to.equal(204);
+      expect(res.body).to.deep.equal({});
+      expect(await DeliveryModel.countDocuments({ order: order._id })).to.equal(0);
+      expectError(await request.get(`/api/orders/${order._id}`), 404, 'ORDER_NOT_FOUND');
+    });
+
+    it('elimina un pedido CANCELLED', async () => {
+      const order = await createOrder(client._id);
+      await request.patch(`/api/orders/${order._id}/status`).send({ status: 'CANCELLED' });
+
+      const res = await request.delete(`/api/orders/${order._id}`);
+
+      expect(res.status).to.equal(204);
+    });
+
+    it('responde 409 ORDER_NOT_MODIFIABLE si el pedido está en preparación', async () => {
+      const order = await createOrder(client._id);
+      await request.patch(`/api/orders/${order._id}/status`).send({ status: 'PREPARING' });
+
+      const res = await request.delete(`/api/orders/${order._id}`);
+
+      expectError(res, 409, 'ORDER_NOT_MODIFIABLE');
+      expect(res.body.details.allowed).to.deep.equal(['PENDING', 'CANCELLED']);
+    });
+
+    it('responde 404 ORDER_NOT_FOUND si el pedido no existe', async () => {
+      const res = await request.delete(`/api/orders/${NON_EXISTENT_ID}`);
+
+      expectError(res, 404, 'ORDER_NOT_FOUND');
+    });
+  });
+
+  describe('GET /api/orders/:id/tracking', () => {
+    it('devuelve el pedido, su entrega y la línea de tiempo', async () => {
+      const order = await createOrder(client._id);
+
+      const res = await request.get(`/api/orders/${order._id}/tracking`);
+
+      expect(res.status).to.equal(200);
+      expect(res.body.payload).to.have.all.keys('order', 'delivery', 'timeline');
+      expect(res.body.payload.order).to.include({ _id: order._id, status: 'PENDING', total: 3300 });
+      expect(res.body.payload.delivery).to.include({ status: 'PENDING_ASSIGNMENT', driver: null, receipts: 0 });
+      expect(res.body.payload.timeline.map((entry) => `${entry.source}:${entry.status}`)).to.have.members([
+        'ORDER:PENDING',
+        'DELIVERY:PENDING_ASSIGNMENT',
+      ]);
+    });
+
+    it('responde 404 ORDER_NOT_FOUND si el pedido no existe', async () => {
+      const res = await request.get(`/api/orders/${NON_EXISTENT_ID}/tracking`);
+
+      expectError(res, 404, 'ORDER_NOT_FOUND');
+    });
+
+    it('responde 400 INVALID_ID si el id no tiene formato válido', async () => {
+      const res = await request.get('/api/orders/123/tracking');
+
+      expectError(res, 400, 'INVALID_ID');
+    });
+  });
 });

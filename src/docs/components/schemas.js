@@ -145,8 +145,16 @@ export const schemas = {
       unitPrice: { type: 'number', minimum: 0, example: 1500 },
     },
   },
+  StatusHistoryEntry: {
+    type: 'object',
+    properties: {
+      status: { type: 'string', example: 'PENDING' },
+      changedAt: date,
+    },
+  },
   Order: {
     type: 'object',
+    description: 'Pedido de envío. Cada pedido tiene una entrega asociada',
     properties: {
       _id: objectId,
       user: {
@@ -158,7 +166,61 @@ export const schemas = {
       total: { type: 'number', example: 3300, description: 'Suma de cantidad por precio de cada item' },
       status: { type: 'string', enum: Object.values(ORDER_STATUS) },
       priority: { type: 'string', enum: Object.values(ORDER_PRIORITY) },
+      statusHistory: {
+        type: 'array',
+        description: 'Cambios de estado. Solo al consultar un pedido por id',
+        items: { $ref: '#/components/schemas/StatusHistoryEntry' },
+      },
       createdAt: date,
+    },
+  },
+  OrderUpdateInput: {
+    type: 'object',
+    description:
+      'Solo para pedidos en estado PENDING. Todos los campos son opcionales; si cambian los items, se recalcula el total. ' +
+      'El cliente y el estado no se cambian acá',
+    properties: {
+      address: { type: 'string', example: 'Calle Falsa 123, Córdoba' },
+      priority: { type: 'string', enum: Object.values(ORDER_PRIORITY) },
+      items: { type: 'array', minItems: 1, items: { $ref: '#/components/schemas/OrderItem' } },
+    },
+  },
+  Tracking: {
+    type: 'object',
+    description: 'Seguimiento de un envío: el pedido, su entrega y todos los cambios de estado en orden',
+    properties: {
+      order: {
+        type: 'object',
+        properties: {
+          _id: objectId,
+          status: { type: 'string', enum: Object.values(ORDER_STATUS) },
+          priority: { type: 'string', enum: Object.values(ORDER_PRIORITY) },
+          address: { type: 'string' },
+          total: { type: 'number' },
+        },
+      },
+      delivery: {
+        type: 'object',
+        nullable: true,
+        properties: {
+          _id: objectId,
+          status: { type: 'string', enum: Object.values(DELIVERY_STATUS) },
+          driver: { nullable: true, allOf: [{ $ref: '#/components/schemas/UserSummary' }] },
+          deliveredAt: { ...date, nullable: true },
+          receipts: { type: 'integer', description: 'Cantidad de comprobantes cargados', example: 1 },
+        },
+      },
+      timeline: {
+        type: 'array',
+        items: {
+          type: 'object',
+          properties: {
+            source: { type: 'string', enum: ['ORDER', 'DELIVERY'] },
+            status: { type: 'string', example: 'IN_TRANSIT' },
+            changedAt: date,
+          },
+        },
+      },
     },
   },
   OrderInput: {
@@ -207,7 +269,16 @@ export const schemas = {
       },
       status: { type: 'string', enum: Object.values(DELIVERY_STATUS) },
       deliveredAt: { ...date, nullable: true, description: 'Fecha de entrega, solo cuando está DELIVERED' },
-      receipts: { type: 'array', items: { $ref: '#/components/schemas/FileMetadata' } },
+      receipts: {
+        type: 'array',
+        description: 'Comprobantes. Solo al consultar una entrega por id',
+        items: { $ref: '#/components/schemas/FileMetadata' },
+      },
+      statusHistory: {
+        type: 'array',
+        description: 'Cambios de estado. Solo al consultar una entrega por id',
+        items: { $ref: '#/components/schemas/StatusHistoryEntry' },
+      },
       createdAt: date,
     },
   },

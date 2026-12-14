@@ -1,7 +1,15 @@
 import { orderRepository } from '../repositories/order.repository.js';
 import { deliveryRepository } from '../repositories/delivery.repository.js';
 import { userRepository } from '../repositories/user.repository.js';
-import { ORDER_STATUS, ORDER_PRIORITY, ORDER_STATUS_TRANSITIONS, USER_ROLES } from '../constants/index.js';
+import {
+  ORDER_STATUS,
+  ORDER_PRIORITY,
+  ORDER_STATUS_TRANSITIONS,
+  USER_ROLES,
+  DELIVERY_STATUS,
+  EDITABLE_ORDER_STATUSES,
+  DELETABLE_ORDER_STATUSES,
+} from '../constants/index.js';
 import {
   InvalidIdError,
   OrderNotFoundError,
@@ -9,7 +17,9 @@ import {
   InvalidOrderUserError,
   InvalidOrderItemsError,
   InvalidOrderStatusError,
+  OrderNotModifiableError,
 } from '../errors/custom-errors.js';
+import { fileStorageRepository } from '../repositories/file-storage.repository.js';
 import { logger } from '../config/logger.config.js';
 import { parsePagination, parseEnumFilter, parseIdFilter, compactFilters, buildPage } from './pagination.service.js';
 
@@ -20,6 +30,21 @@ export const calculateOrderTotal = (items) =>
 const ensureValidId = (id) => {
   if (!orderRepository.isValidId(id)) {
     throw new InvalidIdError(id);
+  }
+};
+
+const ensureItems = (items) => {
+  if (!Array.isArray(items) || items.length === 0) {
+    throw new InvalidOrderItemsError();
+  }
+};
+
+const historyEntry = (status) => ({ status, changedAt: new Date() });
+
+// Solo se pueden editar o borrar pedidos que todavía no se empezaron a preparar
+const ensureStatusAllows = (order, allowed) => {
+  if (!allowed.includes(order.status)) {
+    throw new OrderNotModifiableError(order.status, allowed);
   }
 };
 
@@ -62,9 +87,7 @@ class OrderService {
       throw new InvalidOrderUserError(userId, user.role);
     }
 
-    if (!Array.isArray(items) || items.length === 0) {
-      throw new InvalidOrderItemsError();
-    }
+    ensureItems(items);
 
     // Todo pedido nuevo empieza como pendiente
     const order = await orderRepository.create({
@@ -74,11 +97,15 @@ class OrderService {
       total: calculateOrderTotal(items),
       priority,
       status: ORDER_STATUS.PENDING,
+      statusHistory: [historyEntry(ORDER_STATUS.PENDING)],
     });
 
     // Cada pedido nace con su entrega, todavía sin repartidor
     try {
-      await deliveryRepository.create({ order: order._id });
+      await deliveryRepository.create({
+        order: order._id,
+        statusHistory: [historyEntry(DELIVERY_STATUS.PENDING_ASSIGNMENT)],
+      });
     } catch (error) {
       await orderRepository.delete(order._id);
       throw error;
@@ -106,6 +133,70 @@ class OrderService {
     const updatedOrder = await orderRepository.updateStatus(id, status);
     logger.info(`Pedido ${id} pasó de ${order.status} a ${status}`);
     return updatedOrder;
+  }
+
+  // Edita dirección, prioridad o items. El cliente y el estado no se cambian acá
+  async update(id, data = {}) {
+    const order = await this.getById(id);
+    ensureStatusAllows(order, EDITABLE_ORDER_STATUSES);
+
+    const { address, priority, items } = data;
+    const changes = Object.fromEntries(
+      Object.entries({ address, priority }).filter(([, value]) => value !== undefined),
+    );
+
+    if (items !== undefined) {
+      ensureItems(items);
+      changes.items = items;
+      changes.total = calculateOrderTotal(items);
+    }
+
+    const updatedOrder = await orderRepository.update(id, changes);
+    logger.info(`Pedido ${id} actualizado`);
+    return updatedOrder;
+  }
+
+  // Borra el pedido, su entrega y los comprobantes guardados en el servidor
+  async delete(id) {
+    const order = await this.getById(id);
+    ensureStatusAllows(order, DELETABLE_ORDER_STATUSES);
+
+    await orderRepository.delete(id);
+    const delivery = await deliveryRepository.deleteByOrderId(id);
+    await Promise.all((delivery?.receipts ?? []).map((receipt) => fileStorageRepository.remove(receipt.path)));
+
+    logger.info(`Pedido ${id} eliminado junto con su entrega`);
+  }
+
+  // Seguimiento del envío: estado del pedido, de la entrega y la línea de tiempo de ambos
+  async getTracking(id) {
+    const order = await this.getById(id);
+    const delivery = await deliveryRepository.getByOrderId(id);
+
+    const timeline = [
+      ...order.statusHistory.map((entry) => ({ source: 'ORDER', ...entry })),
+      ...(delivery?.statusHistory ?? []).map((entry) => ({ source: 'DELIVERY', ...entry })),
+    ].sort((a, b) => new Date(a.changedAt) - new Date(b.changedAt));
+
+    return {
+      order: {
+        _id: order._id,
+        status: order.status,
+        priority: order.priority,
+        address: order.address,
+        total: order.total,
+      },
+      delivery: delivery
+        ? {
+            _id: delivery._id,
+            status: delivery.status,
+            driver: delivery.driver,
+            deliveredAt: delivery.deliveredAt,
+            receipts: delivery.receipts.length,
+          }
+        : null,
+      timeline,
+    };
   }
 }
 

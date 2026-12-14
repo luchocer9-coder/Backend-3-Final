@@ -89,6 +89,7 @@ const generateItem = () => ({
 
 const generateOrder = (client) => {
   const items = Array.from({ length: faker.number.int({ min: 1, max: 3 }) }, generateItem);
+  const status = faker.helpers.arrayElement(Object.values(ORDER_STATUS));
 
   return {
     _id: mocksRepository.generateId(),
@@ -96,8 +97,9 @@ const generateOrder = (client) => {
     address: `${faker.location.streetAddress()}, ${faker.location.city()}`,
     items,
     total: calculateOrderTotal(items),
-    status: faker.helpers.arrayElement(Object.values(ORDER_STATUS)),
+    status,
     priority: faker.helpers.arrayElement(Object.values(ORDER_PRIORITY)),
+    statusHistory: [{ status, changedAt: faker.date.recent({ days: 10 }) }],
   };
 };
 
@@ -111,6 +113,7 @@ const generateDelivery = (order, drivers) => {
     driver: needsDriver ? faker.helpers.arrayElement(drivers)._id : null,
     status,
     deliveredAt: status === DELIVERY_STATUS.DELIVERED ? faker.date.recent({ days: 10 }) : null,
+    statusHistory: [{ status, changedAt: faker.date.recent({ days: 10 }) }],
   };
 };
 

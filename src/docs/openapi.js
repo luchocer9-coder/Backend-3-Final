@@ -26,7 +26,7 @@ export const openapiSpec = {
   servers: [{ url: config.apiUrl, description: `Servidor (${config.nodeEnv})` }],
   tags: [
     { name: 'Users', description: 'Clientes y repartidores' },
-    { name: 'Orders', description: 'Pedidos de los clientes' },
+    { name: 'Orders', description: 'Envíos: pedidos de los clientes, su edición, estado y seguimiento' },
     { name: 'Deliveries', description: 'Entregas de los pedidos y asignación de repartidores' },
     { name: 'Mocks', description: 'Generación y carga de datos de prueba' },
     { name: 'Logger', description: 'Herramienta interna para validar los logs' },

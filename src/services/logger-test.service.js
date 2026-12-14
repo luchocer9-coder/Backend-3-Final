@@ -18,8 +18,8 @@ class LoggerTestService {
       minLevel: MIN_LEVEL,
       visibleLevels,
       files: {
-        error: 'logs/error-AAAA-MM-DD.log (solo error y fatal)',
-        combined: `logs/combined-AAAA-MM-DD.log (desde ${MIN_LEVEL})`,
+        error: 'logs/error.log (solo error y fatal)',
+        combined: `logs/combined.log (desde ${MIN_LEVEL})`,
       },
     };
   }

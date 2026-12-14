@@ -79,3 +79,7 @@ export const LOG_LEVELS = Object.freeze({
   http: 4,
   debug: 5,
 });
+
+// Estados en los que un pedido se puede editar o eliminar
+export const EDITABLE_ORDER_STATUSES = Object.freeze([ORDER_STATUS.PENDING]);
+export const DELETABLE_ORDER_STATUSES = Object.freeze([ORDER_STATUS.PENDING, ORDER_STATUS.CANCELLED]);

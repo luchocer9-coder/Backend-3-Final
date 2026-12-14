@@ -42,6 +42,11 @@ export const ERRORS = Object.freeze({
     statusCode: 400,
     message: 'Los pedidos solo pueden pertenecer a usuarios con rol USER',
   },
+  ORDER_NOT_MODIFIABLE: {
+    code: 'ORDER_NOT_MODIFIABLE',
+    statusCode: 409,
+    message: 'El pedido no se puede modificar ni eliminar en su estado actual',
+  },
   INVALID_ORDER_ITEMS: {
     code: 'INVALID_ORDER_ITEMS',
     statusCode: 400,

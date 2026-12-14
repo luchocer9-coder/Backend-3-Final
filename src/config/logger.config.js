@@ -1,5 +1,4 @@
 import winston from 'winston';
-import 'winston-daily-rotate-file';
 import { config } from './env.config.js';
 import { LOG_LEVELS } from '../constants/index.js';
 
@@ -34,32 +33,43 @@ const line = printf((info) => {
 
 const baseFormat = combine(errors({ stack: true }), timestamp({ format: 'YYYY-MM-DD HH:mm:ss' }));
 
-const rotatingFile = (name, level, extra = {}) =>
-  new winston.transports.DailyRotateFile({
-    dirname: LOGS_DIR,
-    filename: `${name}-%DATE%.log`,
-    datePattern: 'YYYY-MM-DD',
-    maxSize: '10m',
-    maxFiles: '14d',
+// Rotación por tamaño: cuando el archivo llega a 10 MB se guarda como error1.log, error2.log...
+// y se conservan los últimos 5. El archivo actual siempre es error.log o combined.log
+const MAX_FILE_SIZE = 10 * 1024 * 1024;
+const MAX_FILES = 5;
+
+const logFile = (name, level, extra = {}) =>
+  new winston.transports.File({
+    filename: `${LOGS_DIR}/${name}.log`,
     level,
+    maxsize: MAX_FILE_SIZE,
+    maxFiles: MAX_FILES,
+    tailable: true,
     format: combine(baseFormat, line),
     ...extra,
   });
 
+// Archivos: siempre, en todos los entornos
+const transports = [
+  // Solo error y fatal, y los errores que nadie atrapó
+  logFile('error', 'error', { handleExceptions: true, handleRejections: true }),
+  // Toda la actividad desde el nivel mínimo
+  logFile('combined', MIN_LEVEL),
+];
+
+// Consola: solo en desarrollo
+if (config.isDevelopment) {
+  transports.push(
+    new winston.transports.Console({
+      level: MIN_LEVEL,
+      format: combine(baseFormat, colorize(), line),
+    }),
+  );
+}
+
 export const logger = winston.createLogger({
   levels: LOG_LEVELS,
   level: MIN_LEVEL,
-  transports: [
-    new winston.transports.Console({
-      level: MIN_LEVEL,
-      // Durante los tests la consola queda en silencio para que se lea el resultado de Mocha
-      silent: config.isTest,
-      format: config.isProduction ? combine(baseFormat, line) : combine(baseFormat, colorize(), line),
-    }),
-    // Solo error y fatal, y los errores que nadie atrapó
-    rotatingFile('error', 'error', { handleExceptions: true, handleRejections: true }),
-    // Todo lo que se registra según el entorno
-    rotatingFile('combined', MIN_LEVEL),
-  ],
+  transports,
   exitOnError: false,
 });

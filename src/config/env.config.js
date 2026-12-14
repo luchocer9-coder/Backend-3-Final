@@ -55,6 +55,7 @@ export const config = Object.freeze({
   nodeEnv: process.env.NODE_ENV,
   isProduction,
   isTest: process.env.NODE_ENV === ENVIRONMENTS.TEST,
+  isDevelopment: process.env.NODE_ENV === ENVIRONMENTS.DEVELOPMENT,
   // Opcional: si no se define, en producción se registra desde info y en el resto desde debug
   logLevel: process.env.LOG_LEVEL || (isProduction ? 'info' : 'debug'),
   // Opcional: URL pública de la API, la que muestra Swagger

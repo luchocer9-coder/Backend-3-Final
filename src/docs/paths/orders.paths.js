@@ -44,6 +44,41 @@ export const ordersPaths = {
     },
   },
   '/api/orders/{id}': {
+    put: {
+      tags: ['Orders'],
+      summary: 'Editar un pedido',
+      description:
+        'Cambia dirección, prioridad o items de un pedido en estado PENDING. Si cambian los items, se recalcula el total.',
+      parameters: [param('IdParam')],
+      requestBody: body('OrderUpdateInput'),
+      responses: {
+        413: payloadTooLarge,
+        200: success('Pedido actualizado', ref('Order')),
+        400: errorResponse('Datos o id inválidos', [
+          EXAMPLES.INVALID_ID,
+          EXAMPLES.INVALID_ORDER_ITEMS,
+          EXAMPLES.VALIDATION_ERROR,
+          EXAMPLES.INVALID_JSON,
+        ]),
+        404: notFound,
+        409: errorResponse('El pedido ya no está PENDING', [EXAMPLES.ORDER_NOT_MODIFIABLE]),
+        500: internalError,
+      },
+    },
+    delete: {
+      tags: ['Orders'],
+      summary: 'Eliminar un pedido',
+      description:
+        'Elimina un pedido en estado PENDING o CANCELLED, junto con su entrega y los comprobantes guardados en el servidor.',
+      parameters: [param('IdParam')],
+      responses: {
+        204: { description: 'Pedido eliminado. No devuelve contenido' },
+        400: errorResponse('Id inválido', [EXAMPLES.INVALID_ID]),
+        404: notFound,
+        409: errorResponse('El pedido está en preparación, en camino o entregado', [EXAMPLES.ORDER_NOT_MODIFIABLE]),
+        500: internalError,
+      },
+    },
     get: {
       tags: ['Orders'],
       summary: 'Obtener un pedido',
@@ -73,6 +108,22 @@ export const ordersPaths = {
           EXAMPLES.INVALID_ID,
           EXAMPLES.INVALID_JSON,
         ]),
+        404: notFound,
+        500: internalError,
+      },
+    },
+  },
+  '/api/orders/{id}/tracking': {
+    get: {
+      tags: ['Orders'],
+      summary: 'Seguimiento de un envío',
+      description:
+        'Devuelve el estado del pedido, el de su entrega (con el repartidor) y una línea de tiempo ' +
+        'con todos los cambios de estado de ambos, del más viejo al más nuevo.',
+      parameters: [param('IdParam')],
+      responses: {
+        200: success('Seguimiento del envío', ref('Tracking')),
+        400: errorResponse('Id inválido', [EXAMPLES.INVALID_ID]),
         404: notFound,
         500: internalError,
       },

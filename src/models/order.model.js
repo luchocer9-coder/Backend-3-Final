@@ -10,6 +10,15 @@ const orderItemSchema = new mongoose.Schema(
   { _id: false },
 );
 
+// Historial de cambios de estado, para el seguimiento del envío
+const statusHistorySchema = new mongoose.Schema(
+  {
+    status: { type: String, required: true },
+    changedAt: { type: Date, default: Date.now },
+  },
+  { _id: false },
+);
+
 const orderSchema = new mongoose.Schema(
   {
     user: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
@@ -26,6 +35,7 @@ const orderSchema = new mongoose.Schema(
       enum: Object.values(ORDER_PRIORITY),
       default: ORDER_PRIORITY.MEDIUM,
     },
+    statusHistory: { type: [statusHistorySchema], default: [] },
   },
   { timestamps: true },
 );

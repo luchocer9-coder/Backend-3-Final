@@ -36,3 +36,7 @@ Thumbs.db
 # Docker
 Dockerfile
 .dockerignore
+docker-compose.yml
+
+# Documentación
+README.md

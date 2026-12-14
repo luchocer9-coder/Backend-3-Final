@@ -76,6 +76,12 @@ export class InvalidOrderUserError extends AppError {
   }
 }
 
+export class OrderNotModifiableError extends AppError {
+  constructor(status, allowed) {
+    super(ERRORS.ORDER_NOT_MODIFIABLE, { status, allowed });
+  }
+}
+
 export class InvalidOrderItemsError extends AppError {
   constructor() {
     super(ERRORS.INVALID_ORDER_ITEMS);

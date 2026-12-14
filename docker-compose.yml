@@ -1,0 +1,44 @@
+# API de ShipNow + MongoDB. Se levanta con: docker compose up --build
+# No usa el .env ni Atlas: la API se conecta a la base del servicio "mongo"
+
+services:
+  mongo:
+    image: mongo:7
+    container_name: shipnow-mongo
+    restart: unless-stopped
+    volumes:
+      - mongo-data:/data/db
+    # La base está lista cuando responde a un ping
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  api:
+    build: .
+    image: shipnow-api
+    container_name: shipnow-api
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    environment:
+      PORT: 8080
+      NODE_ENV: production
+      # "mongo" es el nombre del servicio de arriba: dentro de la red de Docker funciona como dirección
+      MONGODB_URI: mongodb://mongo:27017/shipnow
+      LOG_LEVEL: info
+      API_URL: http://localhost:8080
+    # La API no arranca hasta que el healthcheck de MongoDB dé bien
+    depends_on:
+      mongo:
+        condition: service_healthy
+    volumes:
+      - uploads:/app/uploads
+      - logs:/app/logs
+
+volumes:
+  mongo-data:
+  uploads:
+  logs:

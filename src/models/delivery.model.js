@@ -2,6 +2,15 @@ import mongoose from 'mongoose';
 import { DELIVERY_STATUS } from '../constants/index.js';
 import { fileSchema } from './file.schema.js';
 
+// Historial de cambios de estado, para el seguimiento del envío
+const statusHistorySchema = new mongoose.Schema(
+  {
+    status: { type: String, required: true },
+    changedAt: { type: Date, default: Date.now },
+  },
+  { _id: false },
+);
+
 const deliverySchema = new mongoose.Schema(
   {
     order: { type: mongoose.Schema.Types.ObjectId, ref: 'Order', required: true, unique: true },
@@ -13,6 +22,7 @@ const deliverySchema = new mongoose.Schema(
     },
     deliveredAt: { type: Date, default: null },
     receipts: { type: [fileSchema], default: [] },
+    statusHistory: { type: [statusHistorySchema], default: [] },
   },
   { timestamps: true },
 );

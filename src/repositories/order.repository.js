@@ -1,7 +1,9 @@
 import mongoose from 'mongoose';
 import { OrderModel } from '../models/order.model.js';
 
-const PUBLIC_FIELDS = 'user address items total status priority createdAt';
+// En los listados no se devuelve el historial de estados, para que la respuesta sea liviana
+const LIST_FIELDS = 'user address items total status priority createdAt';
+const PUBLIC_FIELDS = 'user address items total status priority statusHistory createdAt updatedAt';
 const USER_FIELDS = 'name email';
 
 class OrderRepository {
@@ -12,7 +14,7 @@ class OrderRepository {
   async getAll(filters, { page, limit }) {
     const [items, total] = await Promise.all([
       OrderModel.find(filters)
-        .select(PUBLIC_FIELDS)
+        .select(LIST_FIELDS)
         .populate('user', USER_FIELDS)
         .sort({ createdAt: -1, _id: -1 })
         .skip((page - 1) * limit)
@@ -32,8 +34,17 @@ class OrderRepository {
     return order.toObject();
   }
 
+  async update(id, changes) {
+    return OrderModel.findByIdAndUpdate(id, changes, { returnDocument: 'after', runValidators: true })
+      .select(PUBLIC_FIELDS)
+      .populate('user', USER_FIELDS)
+      .lean();
+  }
+
+  // Cambia el estado y lo registra en el historial
   async updateStatus(id, status) {
-    return OrderModel.findByIdAndUpdate(id, { status }, { returnDocument: 'after', runValidators: true })
+    const changes = { status, $push: { statusHistory: { status, changedAt: new Date() } } };
+    return OrderModel.findByIdAndUpdate(id, changes, { returnDocument: 'after', runValidators: true })
       .select(PUBLIC_FIELDS)
       .populate('user', USER_FIELDS)
       .lean();
